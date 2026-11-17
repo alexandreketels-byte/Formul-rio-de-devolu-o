@@ -40,6 +40,16 @@ textarea{min-height:90px;resize:vertical}
 .msg{padding:12px;border-radius:8px;margin-top:12px;font-weight:600}
 .msg.ok{background:#e6f5ec;color:var(--ok)} .msg.err{background:#fdeceb;color:var(--bad)}
 .hide{display:none!important}
+.help{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;background:var(--brand2);color:#fff;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;user-select:none}
+.help:hover,.help:focus{outline:2px solid var(--brand);outline-offset:2px}
+.nf{background:#fff;color:#111;border:1.5px solid #333;font-family:"Times New Roman",serif;font-size:11px;margin:10px 0;position:relative}
+.nf .t{font-weight:700;font-size:10px;padding:3px 6px;border-bottom:1.5px solid #333;letter-spacing:.3px}
+.nf table{width:100%;border-collapse:collapse;font-size:10.5px}
+.nf th{font-size:9px;text-align:left;padding:3px 6px;border-bottom:1px solid #999;color:#111;text-transform:none}
+.nf td{padding:5px 6px;border-bottom:1px dotted #aaa;color:#111}
+.nf .hl{outline:3px solid #19c23b;outline-offset:-2px;background:#eaffee;font-weight:700}
+.nf .arrow{color:#19c23b;font-weight:700;font-family:system-ui,sans-serif;font-size:12px;padding:2px 6px}
+.helpsteps{margin:8px 0 0;padding-left:18px;font-size:14px}.helpsteps li{margin-bottom:6px}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 .modal{background:var(--card);border-radius:14px;padding:20px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
@@ -140,6 +150,21 @@ tr.r{cursor:pointer} tr.r:hover{background:var(--bg)}
   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="pinOk">Entrar</button><button class="btn sec" id="pinCancel">Cancelar</button></div>
 </div></div>
 
+<div id="ovHelp" class="ov hide"><div class="modal">
+  <h2 style="margin-top:0">Onde encontro o código do produto?</h2>
+  <p class="note" style="margin-bottom:4px">Na <b>nota fiscal (DANFE)</b>, procure o quadro <b>“DADOS DO PRODUTO/SERVIÇOS”</b>. O código fica na primeira coluna, <b>CÓD.PROD.</b>, na mesma linha da descrição do produto.</p>
+  <div class="nf" aria-hidden="true">
+    <div class="t">DADOS DO PRODUTO/SERVIÇOS</div>
+    <table><thead><tr><th style="width:26%">CÓD.PROD.</th><th>DESCRIÇÃO DO PRODUTO/SERVIÇOS</th></tr></thead>
+    <tbody><tr><td class="hl">110002</td><td>AR COND. SPLIT 12.000 BTU/H FRIO</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>
+    <div class="arrow">▲ código do produto</div>
+  </div>
+  <ol class="helpsteps">
+    <li>Digite o número exatamente como aparece na nota (exemplo: <b>110002</b>).</li>
+    <li>Se a nota tiver mais de um produto, informe o código de cada item que será devolvido, um item por linha.</li>
+  </ol>
+  <button class="btn" id="helpClose" style="margin-top:12px">Entendi</button>
+</div></div>
 <div id="ovDet" class="ov hide"><div class="modal wide" id="det"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -167,7 +192,7 @@ $('uf').innerHTML='<option value="">Selecione…</option>'+Object.entries(TAXAS)
 function addItem(){
   if($('itens').children.length>=12)return;
   const d=document.createElement('div');d.className='item';
-  d.innerHTML=`<div><label>Código do produto</label><input class="cod"></div>
+  d.innerHTML=`<div><label>Código do produto<span class="help" role="button" tabindex="0" aria-label="Onde encontro o código do produto?" title="Onde encontro o código?">?</span></label><input class="cod"></div>
   <div><label>Qtd.</label><input class="qtd" inputmode="numeric"></div>
   <div><label>Valor unitário (R$)</label><input class="val" inputmode="decimal" placeholder="0,00"></div>
   <div class="sub">R$ 0,00</div><button type="button" class="x" title="Remover">×</button>`;
@@ -270,6 +295,18 @@ function procedimentoFotos(doc,c,W,M){
   const l=doc.splitTextToSize(t,CW-8);chk(l.length*5+10);
   doc.setFillColor(253,236,235);doc.roundedRect(M,y-4,CW,l.length*5+6,2,2,'F');doc.setTextColor(192,57,43);doc.text(l,M+4,y+1);doc.setTextColor(27,35,51);y+=l.length*5+8;
 }
+
+// ====== AJUDA: onde achar o código do produto ======
+(function(){
+  const ov=document.getElementById('ovHelp');
+  const open=()=>ov.classList.remove('hide'),close=()=>ov.classList.add('hide');
+  document.addEventListener('click',e=>{if(e.target.closest('.help'))open();else if(e.target===ov)close()});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape')close();
+    if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('help')){e.preventDefault();open()}
+  });
+  document.getElementById('helpClose').onclick=close;
+})();
 
 // ====== ENVIO ======
 async function api(body){
