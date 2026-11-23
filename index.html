@@ -118,7 +118,7 @@ tr.r{cursor:pointer} tr.r:hover{background:var(--bg)}
   </div>
 
   <div class="card"><h2>Pagamento da taxa</h2>
-    <div class="bank">Para efetuar o pagamento da taxa, <b>solicite os dados bancários ao SAC da DIS</b>, informando o número do protocolo recebido após o envio desta solicitação.</div>
+    <div class="bank">Para efetuar o pagamento da taxa, <b>solicite os dados bancários ao SAC da DIS</b>, enviando o PDF com o número do protocolo recebido após o envio desta solicitação.</div>
   </div>
 
   <button class="btn" id="enviar" type="submit">Enviar solicitação</button>
@@ -248,7 +248,7 @@ function gerarPdf(c,JsPDF){
   kv('Haverá troca de produto?',c.troca);kv('Condição do produto',c.cond);kv('Contato para coleta',c.contato);kv('Motivo',c.motivo);
   chk(30);y+=6;doc.setFillColor(238,242,250);doc.roundedRect(M,y,W-2*M,18,2,2,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Pagamento da taxa',M+4,y+7);
-  doc.setFont('helvetica','normal');doc.text('Solicite os dados bancários ao SAC da DIS informando o protocolo '+c.protocolo+'.',M+4,y+13);
+  doc.setFont('helvetica','normal');doc.text('Solicite os dados bancários ao SAC da DIS, enviando este PDF com o protocolo '+c.protocolo+'.',M+4,y+13);
   procedimentoFotos(doc,c,W,M);
   doc.save('comprovante-'+c.protocolo+'.pdf');
 }
@@ -340,7 +340,7 @@ $('f').onsubmit=async e=>{
       window.LAST={protocolo:out.protocolo,data:new Date().toLocaleString('pt-BR'),nf:$('nf').value,
         itens:its.map(({codigo,qtd,valor})=>({codigo,qtd,valor})),total:its.reduce((s,i)=>s+i.qtd*i.valor,0),uf,pct:TAXAS[uf][1],taxa:out.valorTaxa,
         resp:$('resp').value,pgto:$('pgto').value,troca:$('troca').value,cond:$('cond').value,contato:$('contato').value,motivo:$('motivo').value};
-      res.innerHTML=`<div class="msg ok">Solicitação enviada! Protocolo <b>${esc(out.protocolo)}</b> — taxa de ${brl(out.valorTaxa)}. Guarde o número do protocolo e solicite os dados bancários ao SAC da DIS para pagar a taxa.<br><br><button type="button" class="btn" id="btnPdf">⬇ Baixar comprovante (PDF)</button></div>`;
+      res.innerHTML=`<div class="msg ok">Solicitação enviada! Protocolo <b>${esc(out.protocolo)}</b> — taxa de ${brl(out.valorTaxa)}. Para pagar a taxa, solicite os dados bancários ao SAC da DIS, enviando o PDF do comprovante com o número do protocolo.<br><br><button type="button" class="btn" id="btnPdf">⬇ Baixar comprovante (PDF)</button></div>`;
       $('btnPdf').onclick=()=>{try{gerarPdf(window.LAST)}catch(e){alert('Não foi possível gerar o PDF: '+e.message)}};
       try{gerarPdf(window.LAST)}catch(e){}
       $('f').reset();syncPgto();$('itens').innerHTML='';addItem();calc();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
