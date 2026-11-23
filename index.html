@@ -77,9 +77,8 @@ tr.r{cursor:pointer} tr.r:hover{background:var(--bg)}
 <!-- ================= FORMULÁRIO PÚBLICO ================= -->
 <div id="pub">
 <form id="f" autocomplete="off">
-  <div class="card"><h2>1 · Identificação e nota fiscal</h2>
+  <div class="card"><h2>1 · Nota fiscal</h2>
     <div class="grid">
-      <div><label>Nome do cliente / parceiro *</label><input id="cliente" required></div>
       <div><label>Nº da nota fiscal *</label><input id="nf" inputmode="numeric" required></div>
     </div>
   </div>
@@ -131,13 +130,13 @@ tr.r{cursor:pointer} tr.r:hover{background:var(--bg)}
 <div id="adm" class="hide">
   <div class="card">
     <div class="tools">
-      <input id="busca" placeholder="Buscar protocolo, NF, cliente…">
+      <input id="busca" placeholder="Buscar protocolo ou NF…">
       <select id="fStatus"><option value="">Todos os status</option></select>
       <button class="btn sec" id="btnCsv">Exportar CSV</button>
       <button class="btn sec" id="btnRef">Atualizar</button>
       <button class="btn sec" id="btnSair">Sair</button>
     </div>
-    <div class="scroll"><table><thead><tr><th>Protocolo</th><th>Data</th><th>Cliente</th><th>NF</th><th>UF</th><th>Taxa</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Protocolo</th><th>Data</th><th>NF</th><th>UF</th><th>Taxa</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
     <p class="note" id="cnt" style="margin-top:10px"></p>
   </div>
 </div>
@@ -175,7 +174,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyp7GExNhv43ZkwFk9iTMmw
 
 const TAXAS = {AC:['Acre',.1],AL:['Alagoas',.07],AP:['Amapá',.105],AM:['Amazonas',.1],BA:['Bahia',.094],CE:['Ceará',.074],DF:['Distrito Federal',.075],ES:['Espírito Santo',.052],GO:['Goiás',.075],MA:['Maranhão',.08],MT:['Mato Grosso',.075],MS:['Mato Grosso do Sul',.075],MG:['Minas Gerais',.052],PA:['Pará',.1],PB:['Paraíba',.076],PR:['Paraná',.058],PE:['Pernambuco',.09],PI:['Piauí',.1],RJ:['Rio de Janeiro',.052],RN:['Rio Grande do Norte',.08],RS:['Rio Grande do Sul',.062],RO:['Rondônia',.1],RR:['Roraima',.1],SC:['Santa Catarina',.06],SP:['São Paulo',.06],SE:['Sergipe',.07],TO:['Tocantins',.088]};
 const RESP=['PARCEIRO','CONSULTOR','CLIENTE'];
-const PGTO=['PIX','ABATIMENTO EM CRÉDITO NO VALOR DA DEVOLUÇÃO','RT','COMISSÃO'];
+// Formas de pagamento por responsável pela taxa (CONSULTOR: automático = 'Acerto Interno')
+const PGTO_BY={PARCEIRO:['RT','PIX'],CLIENTE:['PIX','ABATIMENTO EM CRÉDITO NO VALOR DA DEVOLUÇÃO'],CONSULTOR:[]};
 const SN=['NÃO','SIM'];
 const COND=['LACRADO','CAIXA FOI ABERTA','FOI INSTALADO'];
 
@@ -185,7 +185,15 @@ const num=s=>{s=String(s||'').trim();if(!s)return 0;if(s.includes(','))s=s.repla
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function opts(el,list,ph){el.innerHTML=(ph?`<option value="">${ph}</option>`:'')+list.map(v=>`<option>${esc(v)}</option>`).join('')}
 
-opts($('resp'),RESP,'Selecione…');opts($('pgto'),PGTO,'Selecione…');opts($('troca'),SN);opts($('cond'),COND,'Selecione…');
+opts($('resp'),RESP,'Selecione…');
+function syncPgto(){
+  const rs=$('resp').value,sel=$('pgto'),al=PGTO_BY[rs]||[],cur=sel.value;
+  if(!rs){sel.innerHTML='<option value="">Selecione o responsável primeiro</option>';sel.disabled=true;sel.required=false}
+  else if(rs==='CONSULTOR'){sel.innerHTML='<option>Acerto Interno</option>';sel.value='Acerto Interno';sel.disabled=true;sel.required=false}
+  else{sel.innerHTML='<option value="">Selecione…</option>'+al.map(v=>`<option>${esc(v)}</option>`).join('');sel.disabled=false;sel.required=true;if(al.includes(cur))sel.value=cur}
+}
+$('resp').onchange=syncPgto;syncPgto();
+opts($('troca'),SN);opts($('cond'),COND,'Selecione…');
 $('uf').innerHTML='<option value="">Selecione…</option>'+Object.entries(TAXAS).sort((a,b)=>a[1][0].localeCompare(b[1][0])).map(([k,v])=>`<option value="${k}">${k} — ${v[0]}</option>`).join('');
 
 // ====== ITENS ======
@@ -226,7 +234,7 @@ function gerarPdf(c,JsPDF){
     doc.setFont('helvetica','normal');doc.text(lines,M+46,y);y+=lines.length*5+2;
   };
   const sec=t=>{chk(14);y+=3;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(11,61,145);doc.text(t.toUpperCase(),M,y);y+=2;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=6;doc.setTextColor(27,35,51)};
-  sec('Dados da solicitação');kv('Cliente / parceiro',c.cliente);kv('Nota fiscal',c.nf);
+  sec('Dados da solicitação');kv('Nota fiscal',c.nf);
   sec('Produtos a devolver');
   doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('CÓDIGO',M,y);doc.text('QTD.',M+62,y);doc.text('VALOR UNIT.',M+88,y);doc.text('SUBTOTAL',W-M,y,{align:'right'});y+=5;
   doc.setFont('helvetica','normal');doc.setFontSize(10);
@@ -235,7 +243,7 @@ function gerarPdf(c,JsPDF){
   sec('Taxa de devolução (frete ida e volta)');
   kv('UF do destinatário',c.uf);kv('% sobre valor devolvido',(c.pct*100).toFixed(1).replace('.',',')+'%');
   doc.setFont('helvetica','bold');kv('Valor da taxa',brlp(c.taxa));
-  kv('Responsável pela taxa',c.resp);kv('Forma de pagamento',c.pgto);
+  kv('Responsável pela taxa',c.resp);kv('Forma de pagamento',c.pgto||'Não se aplica');
   sec('Troca, condição e coleta');
   kv('Haverá troca de produto?',c.troca);kv('Condição do produto',c.cond);kv('Contato para coleta',c.contato);kv('Motivo',c.motivo);
   chk(30);y+=6;doc.setFillColor(238,242,250);doc.roundedRect(M,y,W-2*M,18,2,2,'F');
@@ -323,19 +331,19 @@ $('f').onsubmit=async e=>{
   const btn=$('enviar');btn.disabled=true;btn.textContent='Enviando…';
   try{
     const out=await api({action:'submit',data:{
-      cliente:$('cliente').value,nf:$('nf').value,uf:$('uf').value,
+      nf:$('nf').value,uf:$('uf').value,
       itens:its.map(({codigo,qtd,valor})=>({codigo,qtd,valor})),
       responsavelTaxa:$('resp').value,formaPagamento:$('pgto').value,troca:$('troca').value,
       motivo:$('motivo').value,contato:$('contato').value,condicao:$('cond').value}});
     if(out.ok){
       const uf=$('uf').value;
-      window.LAST={protocolo:out.protocolo,data:new Date().toLocaleString('pt-BR'),cliente:$('cliente').value,nf:$('nf').value,
+      window.LAST={protocolo:out.protocolo,data:new Date().toLocaleString('pt-BR'),nf:$('nf').value,
         itens:its.map(({codigo,qtd,valor})=>({codigo,qtd,valor})),total:its.reduce((s,i)=>s+i.qtd*i.valor,0),uf,pct:TAXAS[uf][1],taxa:out.valorTaxa,
         resp:$('resp').value,pgto:$('pgto').value,troca:$('troca').value,cond:$('cond').value,contato:$('contato').value,motivo:$('motivo').value};
       res.innerHTML=`<div class="msg ok">Solicitação enviada! Protocolo <b>${esc(out.protocolo)}</b> — taxa de ${brl(out.valorTaxa)}. Guarde o número do protocolo e solicite os dados bancários ao SAC da DIS para pagar a taxa.<br><br><button type="button" class="btn" id="btnPdf">⬇ Baixar comprovante (PDF)</button></div>`;
       $('btnPdf').onclick=()=>{try{gerarPdf(window.LAST)}catch(e){alert('Não foi possível gerar o PDF: '+e.message)}};
       try{gerarPdf(window.LAST)}catch(e){}
-      $('f').reset();$('itens').innerHTML='';addItem();calc();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+      $('f').reset();syncPgto();$('itens').innerHTML='';addItem();calc();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
     }else res.innerHTML=`<div class="msg err">${esc(out.error||'Erro ao enviar')}</div>`;
   }catch(err){res.innerHTML='<div class="msg err">Falha ao enviar: '+esc(err.message)+'</div>'}
   btn.disabled=false;btn.textContent='Enviar solicitação';
@@ -368,8 +376,8 @@ async function load(){
 }
 function render(){
   const q=$('busca').value.toLowerCase(),st=$('fStatus').value;
-  const list=ROWS.filter(r=>(!st||r.Status===st)&&(!q||[r.Protocolo,r['Nota Fiscal'],r.Cliente].join(' ').toLowerCase().includes(q)));
-  $('tb').innerHTML=list.map(r=>`<tr class="r" data-p="${esc(r.Protocolo)}"><td>${esc(r.Protocolo)}</td><td>${new Date(r['Data/Hora']).toLocaleDateString('pt-BR')}</td><td>${esc(r.Cliente)}</td><td>${esc(r['Nota Fiscal'])}</td><td>${esc(r.UF)}</td><td>${brl(+r['Valor Taxa'])}</td><td><span class="tag ${esc(r.Status)}">${esc(r.Status)}</span></td></tr>`).join('')||'<tr><td colspan="7">Nenhuma solicitação.</td></tr>';
+  const list=ROWS.filter(r=>(!st||r.Status===st)&&(!q||[r.Protocolo,r['Nota Fiscal']].join(' ').toLowerCase().includes(q)));
+  $('tb').innerHTML=list.map(r=>`<tr class="r" data-p="${esc(r.Protocolo)}"><td>${esc(r.Protocolo)}</td><td>${new Date(r['Data/Hora']).toLocaleDateString('pt-BR')}</td><td>${esc(r['Nota Fiscal'])}</td><td>${esc(r.UF)}</td><td>${brl(+r['Valor Taxa'])}</td><td><span class="tag ${esc(r.Status)}">${esc(r.Status)}</span></td></tr>`).join('')||'<tr><td colspan="7">Nenhuma solicitação.</td></tr>';
   $('cnt').textContent=list.length+' solicitação(ões)';
   $('tb').querySelectorAll('tr.r').forEach(tr=>tr.onclick=()=>detail(tr.dataset.p));
 }
@@ -399,7 +407,6 @@ function detail(p){
   $('det').innerHTML=`<h2 style="margin-top:0">${esc(r.Protocolo)} <small style="color:var(--mut);font-weight:400">· ${new Date(r['Data/Hora']).toLocaleString('pt-BR')}</small></h2>
   <p class="note">Você pode corrigir qualquer informação. A taxa é recalculada ao salvar.</p>
   <div class="grid">
-   <div><label>Cliente</label><input id="dCli" value="${esc(r.Cliente)}"></div>
    <div><label>Nota fiscal</label><input id="dNf" value="${esc(r['Nota Fiscal'])}"></div>
   </div>
   <label style="margin-top:12px">Itens</label><div id="dItens"></div>
@@ -407,7 +414,7 @@ function detail(p){
   <div class="grid">
    <div><label>UF</label><select id="dUf">${ufOpts}</select></div>
    <div><label>Responsável pela taxa</label>${selHtml('dResp',RESP,r['Responsável Taxa'],1)}</div>
-   <div><label>Forma de pagamento</label>${selHtml('dPg',PGTO,r['Forma Pagamento'],1)}</div>
+   <div><label>Forma de pagamento</label><select id="dPg"></select></div>
    <div><label>Troca de produto</label>${selHtml('dTroca',SN,r.Troca)}</div>
    <div><label>Condição do produto</label>${selHtml('dCond',COND,r['Condição Produto'],1)}</div>
    <div><label>Contato para coleta</label><input id="dCont" value="${esc(r['Contato Coleta'])}"></div>
@@ -424,13 +431,18 @@ function detail(p){
   (its.length?its:[{codigo:'',qtd:'',valor:''}]).forEach(i=>$('dItens').appendChild(edItemRow(i)));
   $('dAdd').onclick=()=>{if($('dItens').children.length<12)$('dItens').appendChild(edItemRow({codigo:'',qtd:'',valor:''}))};
   $('dUf').onchange=edCalc;edCalc();
+  const syncPg=keep=>{const rs=$('dResp').value,al=PGTO_BY[rs]||[],sel=$('dPg');
+    if(rs==='CONSULTOR'){sel.innerHTML='<option>Acerto Interno</option>';sel.value='Acerto Interno';sel.disabled=true;return}
+    sel.innerHTML='<option value="">Selecione…</option>'+al.map(v=>`<option>${esc(v)}</option>`).join('');
+    sel.disabled=!al.length;if(keep&&al.includes(keep))sel.value=keep};
+  $('dResp').onchange=()=>syncPg('');syncPg(r['Forma Pagamento']);
   $('ovDet').classList.remove('hide');
   $('dClose').onclick=()=>$('ovDet').classList.add('hide');
   $('dSave').onclick=async()=>{
     const btn=$('dSave'),er=$('dErr');er.classList.add('hide');btn.disabled=true;
     try{
       const o=await api({action:'update',pin:PIN,protocolo:p,status:$('dSt').value,obsAdmin:$('dObs').value,data:{
-        cliente:$('dCli').value,nf:$('dNf').value,uf:$('dUf').value,
+        nf:$('dNf').value,uf:$('dUf').value,
         itens:edItens().map(({codigo,qtd,valor})=>({codigo,qtd,valor})),
         responsavelTaxa:$('dResp').value,formaPagamento:$('dPg').value,troca:$('dTroca').value,
         motivo:$('dMot').value,contato:$('dCont').value,condicao:$('dCond').value}});
@@ -443,7 +455,7 @@ function detail(p){
   $('dDel').onclick=async()=>{if(!confirm('Excluir '+p+' definitivamente?'))return;const o=await api({action:'delete',pin:PIN,protocolo:p});if(!o.ok)return alert(o.error);ROWS=ROWS.filter(x=>x.Protocolo!==p);$('ovDet').classList.add('hide');render()};
 }
 $('btnCsv').onclick=()=>{
-  if(!ROWS.length)return;const h=Object.keys(ROWS[0]).filter(k=>k!=='Itens JSON');
+  if(!ROWS.length)return;const h=Object.keys(ROWS[0]).filter(k=>k!=='Itens JSON'&&k!=='Cliente');
   const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const csv='﻿'+h.map(c).join(';')+'\n'+ROWS.map(r=>h.map(k=>c(r[k])).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='devolucoes.csv';a.click();
