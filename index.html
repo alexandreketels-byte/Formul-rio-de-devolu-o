@@ -114,6 +114,15 @@ tr.r{cursor:pointer} tr.r:hover{background:var(--bg)}
     <div class="grid">
       <div class="full"><label>Motivo da devolução (detalhado) *</label><textarea id="motivo" required></textarea></div>
       <div class="full"><label>Nome e contato do responsável para o agendamento da coleta *</label><input id="contato" placeholder="Ex.: Maria – (61) 99999-9999" required></div>
+      <div class="full" style="margin-top:6px"><label style="color:var(--brand);font-size:13px">ENDEREÇO DE COLETA *</label><p class="note" style="margin:0">Local onde o produto será coletado.</p></div>
+      <div><label>CEP *</label><input id="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off" required></div>
+      <div><label>Número *</label><input id="endNum" placeholder="Ex.: 120 ou S/N" required></div>
+      <div id="cepMsg" class="note full hide" style="margin:-4px 0 0"></div>
+      <div class="full"><label>Rua / Logradouro *</label><input id="endRua" required></div>
+      <div><label>Complemento</label><input id="endCompl" placeholder="Sala, galpão, referência…"></div>
+      <div><label>Bairro *</label><input id="endBairro" required></div>
+      <div><label>Cidade *</label><input id="endCidade" required></div>
+      <div><label>UF *</label><select id="endUf" required></select></div>
     </div>
   </div>
 
@@ -194,6 +203,29 @@ function syncPgto(){
 }
 $('resp').onchange=syncPgto;syncPgto();
 opts($('troca'),SN);opts($('cond'),COND,'Selecione…');
+// ====== ENDEREÇO DE COLETA ======
+$('endUf').innerHTML='<option value="">Selecione…</option>'+Object.keys(TAXAS).sort().map(k=>`<option>${k}</option>`).join('');
+function maskCep(v){v=v.replace(/\D/g,'').slice(0,8);return v.length>5?v.slice(0,5)+'-'+v.slice(5):v}
+$('cep').addEventListener('input',async e=>{
+  e.target.value=maskCep(e.target.value);
+  const d=e.target.value.replace(/\D/g,''),m=$('cepMsg');
+  if(d.length!==8){m.classList.add('hide');return}
+  m.textContent='Buscando endereço…';m.classList.remove('hide');
+  try{
+    const r=await fetch('https://viacep.com.br/ws/'+d+'/json/');const j=await r.json();
+    if($('cep').value.replace(/\D/g,'')!==d)return;
+    if(j.erro){m.textContent='CEP não encontrado. Preencha o endereço manualmente.';return}
+    if(j.logradouro)$('endRua').value=j.logradouro;
+    if(j.bairro)$('endBairro').value=j.bairro;
+    if(j.localidade)$('endCidade').value=j.localidade;
+    if(j.uf)$('endUf').value=j.uf;
+    m.textContent='Endereço preenchido. Confira e informe o número.';
+    if(!$('endNum').value)$('endNum').focus();
+  }catch(err){m.textContent='Não foi possível buscar o CEP. Preencha o endereço manualmente.'}
+});
+function getEnd(){return{cep:$('cep').value,logradouro:$('endRua').value,numero:$('endNum').value,complemento:$('endCompl').value,bairro:$('endBairro').value,cidade:$('endCidade').value,uf:$('endUf').value}}
+function endTxt(e){const c=String(e.cep).replace(/\D/g,'');return `${e.logradouro}, ${e.numero}${e.complemento?' - '+e.complemento:''} - ${e.bairro} - ${e.cidade}/${e.uf} - CEP ${c.slice(0,5)}-${c.slice(5)}`}
+
 $('uf').innerHTML='<option value="">Selecione…</option>'+Object.entries(TAXAS).sort((a,b)=>a[1][0].localeCompare(b[1][0])).map(([k,v])=>`<option value="${k}">${k} — ${v[0]}</option>`).join('');
 
 // ====== ITENS ======
@@ -245,7 +277,7 @@ function gerarPdf(c,JsPDF){
   doc.setFont('helvetica','bold');kv('Valor da taxa',brlp(c.taxa));
   kv('Responsável pela taxa',c.resp);kv('Forma de pagamento',c.pgto||'Não se aplica');
   sec('Troca, condição e coleta');
-  kv('Haverá troca de produto?',c.troca);kv('Condição do produto',c.cond);kv('Contato para coleta',c.contato);kv('Motivo',c.motivo);
+  kv('Haverá troca de produto?',c.troca);kv('Condição do produto',c.cond);kv('Contato para coleta',c.contato);kv('Endereço de coleta',c.endereco);kv('Motivo',c.motivo);
   chk(30);y+=6;doc.setFillColor(238,242,250);doc.roundedRect(M,y,W-2*M,18,2,2,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Pagamento da taxa',M+4,y+7);
   doc.setFont('helvetica','normal');doc.text('Solicite os dados bancários ao SAC da DIS, enviando este PDF com o protocolo '+c.protocolo+'.',M+4,y+13);
@@ -334,16 +366,16 @@ $('f').onsubmit=async e=>{
       nf:$('nf').value,uf:$('uf').value,
       itens:its.map(({codigo,qtd,valor})=>({codigo,qtd,valor})),
       responsavelTaxa:$('resp').value,formaPagamento:$('pgto').value,troca:$('troca').value,
-      motivo:$('motivo').value,contato:$('contato').value,condicao:$('cond').value}});
+      motivo:$('motivo').value,contato:$('contato').value,endereco:getEnd(),condicao:$('cond').value}});
     if(out.ok){
       const uf=$('uf').value;
       window.LAST={protocolo:out.protocolo,data:new Date().toLocaleString('pt-BR'),nf:$('nf').value,
         itens:its.map(({codigo,qtd,valor})=>({codigo,qtd,valor})),total:its.reduce((s,i)=>s+i.qtd*i.valor,0),uf,pct:TAXAS[uf][1],taxa:out.valorTaxa,
-        resp:$('resp').value,pgto:$('pgto').value,troca:$('troca').value,cond:$('cond').value,contato:$('contato').value,motivo:$('motivo').value};
+        resp:$('resp').value,pgto:$('pgto').value,troca:$('troca').value,cond:$('cond').value,contato:$('contato').value,endereco:endTxt(getEnd()),motivo:$('motivo').value};
       res.innerHTML=`<div class="msg ok">Solicitação enviada! Protocolo <b>${esc(out.protocolo)}</b> — taxa de ${brl(out.valorTaxa)}. Para pagar a taxa, solicite os dados bancários ao SAC da DIS, enviando o PDF do comprovante com o número do protocolo.<br><br><button type="button" class="btn" id="btnPdf">⬇ Baixar comprovante (PDF)</button></div>`;
       $('btnPdf').onclick=()=>{try{gerarPdf(window.LAST)}catch(e){alert('Não foi possível gerar o PDF: '+e.message)}};
       try{gerarPdf(window.LAST)}catch(e){}
-      $('f').reset();syncPgto();$('itens').innerHTML='';addItem();calc();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+      $('f').reset();syncPgto();$('cepMsg').classList.add('hide');$('itens').innerHTML='';addItem();calc();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
     }else res.innerHTML=`<div class="msg err">${esc(out.error||'Erro ao enviar')}</div>`;
   }catch(err){res.innerHTML='<div class="msg err">Falha ao enviar: '+esc(err.message)+'</div>'}
   btn.disabled=false;btn.textContent='Enviar solicitação';
@@ -403,6 +435,7 @@ function edCalc(){
 function detail(p){
   const r=ROWS.find(x=>x.Protocolo===p);if(!r)return;
   let its=[];try{its=JSON.parse(r['Itens JSON'])}catch(e){}
+  let en={};try{en=JSON.parse(r['Endereço JSON']||'{}')}catch(e){}
   const ufOpts=Object.entries(TAXAS).sort((a,b)=>a[1][0].localeCompare(b[1][0])).map(([k,v])=>`<option value="${k}" ${k===r.UF?'selected':''}>${k} — ${v[0]}</option>`).join('');
   $('det').innerHTML=`<h2 style="margin-top:0">${esc(r.Protocolo)} <small style="color:var(--mut);font-weight:400">· ${new Date(r['Data/Hora']).toLocaleString('pt-BR')}</small></h2>
   <p class="note">Você pode corrigir qualquer informação. A taxa é recalculada ao salvar.</p>
@@ -418,6 +451,14 @@ function detail(p){
    <div><label>Troca de produto</label>${selHtml('dTroca',SN,r.Troca)}</div>
    <div><label>Condição do produto</label>${selHtml('dCond',COND,r['Condição Produto'],1)}</div>
    <div><label>Contato para coleta</label><input id="dCont" value="${esc(r['Contato Coleta'])}"></div>
+   <div class="full"><label style="color:var(--brand)">Endereço de coleta</label></div>
+   <div><label>CEP</label><input id="dCep" inputmode="numeric" maxlength="9" value="${esc(en.cep?maskCep(en.cep):'')}"></div>
+   <div><label>Número</label><input id="dNum" value="${esc(en.numero||'')}"></div>
+   <div class="full"><label>Rua / Logradouro</label><input id="dRua" value="${esc(en.logradouro||'')}"></div>
+   <div><label>Complemento</label><input id="dCompl" value="${esc(en.complemento||'')}"></div>
+   <div><label>Bairro</label><input id="dBairro" value="${esc(en.bairro||'')}"></div>
+   <div><label>Cidade</label><input id="dCid" value="${esc(en.cidade||'')}"></div>
+   <div><label>UF</label><select id="dEUf"><option value=""></option>${Object.keys(TAXAS).sort().map(k=>`<option ${k===en.uf?'selected':''}>${k}</option>`).join('')}</select></div>
    <div class="full"><label>Motivo da devolução</label><textarea id="dMot">${esc(r.Motivo)}</textarea></div>
   </div>
   <div class="sum" style="grid-template-columns:1fr"><div><small>Valor dos itens · % · taxa</small><b id="dTot" style="font-size:15px"></b></div></div>
@@ -445,7 +486,8 @@ function detail(p){
         nf:$('dNf').value,uf:$('dUf').value,
         itens:edItens().map(({codigo,qtd,valor})=>({codigo,qtd,valor})),
         responsavelTaxa:$('dResp').value,formaPagamento:$('dPg').value,troca:$('dTroca').value,
-        motivo:$('dMot').value,contato:$('dCont').value,condicao:$('dCond').value}});
+        motivo:$('dMot').value,contato:$('dCont').value,condicao:$('dCond').value,
+        endereco:{cep:$('dCep').value,logradouro:$('dRua').value,numero:$('dNum').value,complemento:$('dCompl').value,bairro:$('dBairro').value,cidade:$('dCid').value,uf:$('dEUf').value}}});
       if(!o.ok){er.textContent=o.error||'Erro ao salvar';er.classList.remove('hide');btn.disabled=false;return}
       const i=ROWS.findIndex(x=>x.Protocolo===p);if(i>=0)ROWS[i]=o.row;
       $('ovDet').classList.add('hide');render();
@@ -455,7 +497,7 @@ function detail(p){
   $('dDel').onclick=async()=>{if(!confirm('Excluir '+p+' definitivamente?'))return;const o=await api({action:'delete',pin:PIN,protocolo:p});if(!o.ok)return alert(o.error);ROWS=ROWS.filter(x=>x.Protocolo!==p);$('ovDet').classList.add('hide');render()};
 }
 $('btnCsv').onclick=()=>{
-  if(!ROWS.length)return;const h=Object.keys(ROWS[0]).filter(k=>k!=='Itens JSON'&&k!=='Cliente');
+  if(!ROWS.length)return;const h=Object.keys(ROWS[0]).filter(k=>k!=='Itens JSON'&&k!=='Cliente'&&k!=='Endereço JSON');
   const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const csv='﻿'+h.map(c).join(';')+'\n'+ROWS.map(r=>h.map(k=>c(r[k])).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='devolucoes.csv';a.click();
